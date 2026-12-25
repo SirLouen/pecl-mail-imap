@@ -16,7 +16,7 @@ jobs:
           - 8.4-zts-bookworm
           - 8.5-cli-bookworm
           - 8.5-zts-bookworm
-          - 8.6-rc-cli-bookworm
+          - 8.6-cli-bookworm
     steps:
       - name: Install dependencies
         run: |
