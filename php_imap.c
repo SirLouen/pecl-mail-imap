@@ -161,6 +161,8 @@ static zend_object_handlers imap_object_handlers;
 typedef struct _php_imap_object {
 	MAILSTREAM *imap_stream;
 	long flags;
+	zend_string *user;
+	zend_string *password;
 	zend_object std;
 } php_imap_object;
 
@@ -177,6 +179,8 @@ static zend_object* imap_object_create(zend_class_entry* ce) {
 	zend_object *zobj = imap_object_to_zend_object(obj);
 	obj->imap_stream = NULL;
 	obj->flags = 0;
+	obj->user = NULL;
+	obj->password = NULL;
 	zend_object_std_init(zobj, ce);
 	object_properties_init(zobj, ce);
 	zobj->handlers = &imap_object_handlers;
@@ -195,17 +199,17 @@ static void imap_object_destroy(zend_object *zobj) {
 	if (obj->imap_stream) {
 		/* Do not try to close prototype streams */
 		if (!(obj->flags & OP_PROTOTYPE)) {
+			IMAPG(imap_user) = ZSTR_VAL(obj->user);
+			IMAPG(imap_password) = ZSTR_VAL(obj->password);
 			mail_close_full(obj->imap_stream, obj->flags);
 		}
 	}
 
-	if (IMAPG(imap_user)) {
-		efree(IMAPG(imap_user));
-		IMAPG(imap_user) = 0;
-	}
-	if (IMAPG(imap_password)) {
-		efree(IMAPG(imap_password));
-		IMAPG(imap_password) = 0;
+	IMAPG(imap_user) = NULL;
+	IMAPG(imap_password) = NULL;
+	if (obj->user) {
+		zend_string_release(obj->user);
+		zend_string_release(obj->password);
 	}
 
 	zend_object_std_dtor(zobj);
@@ -216,7 +220,9 @@ static void imap_object_destroy(zend_object *zobj) {
 	if (imap_conn_struct->imap_stream == NULL) { \
 		zend_throw_exception(zend_ce_value_error, "IMAP\\Connection is already closed", 0); \
 		RETURN_THROWS(); \
-	}
+	} \
+	IMAPG(imap_user) = ZSTR_VAL(imap_conn_struct->user); \
+	IMAPG(imap_password) = ZSTR_VAL(imap_conn_struct->password)
 
 #define PHP_IMAP_CHECK_MSGNO_MAYBE_UID_PRE_FLAG_CHECKS(msgindex, arg_pos) \
 	if (msgindex < 1) { \
@@ -697,23 +703,13 @@ PHP_FUNCTION(imap_open)
 		}
 	}
 
-	if (IMAPG(imap_user)) {
-		efree(IMAPG(imap_user));
-		IMAPG(imap_user) = 0;
-	}
-
-	if (IMAPG(imap_password)) {
-		efree(IMAPG(imap_password));
-		IMAPG(imap_password) = 0;
-	}
-
 	/* local filename, need to perform open_basedir check */
 	if (ZSTR_VAL(mailbox)[0] != '{' && php_check_open_basedir(ZSTR_VAL(mailbox))) {
 		RETURN_FALSE;
 	}
 
-	IMAPG(imap_user)     = estrndup(ZSTR_VAL(user), ZSTR_LEN(user));
-	IMAPG(imap_password) = estrndup(ZSTR_VAL(passwd), ZSTR_LEN(passwd));
+	IMAPG(imap_user)     = ZSTR_VAL(user);
+	IMAPG(imap_password) = ZSTR_VAL(passwd);
 
 #ifdef SET_MAXLOGINTRIALS
 	if (retries) {
@@ -733,14 +729,16 @@ PHP_FUNCTION(imap_open)
 
 	if (imap_stream == NIL) {
 		php_error_docref(NULL, E_WARNING, "Couldn't open stream %s", ZSTR_VAL(mailbox));
-		efree(IMAPG(imap_user)); IMAPG(imap_user) = 0;
-		efree(IMAPG(imap_password)); IMAPG(imap_password) = 0;
+		IMAPG(imap_user) = NULL;
+		IMAPG(imap_password) = NULL;
 		RETURN_FALSE;
 	}
 
 	object_init_ex(return_value, php_imap_ce);
 	imap_object_from_zend_object(Z_OBJ_P(return_value))->imap_stream = imap_stream;
 	imap_object_from_zend_object(Z_OBJ_P(return_value))->flags = cl_flags;
+	imap_object_from_zend_object(Z_OBJ_P(return_value))->user = zend_string_copy(user);
+	imap_object_from_zend_object(Z_OBJ_P(return_value))->password = zend_string_copy(passwd);
 }
 /* }}} */
 
@@ -4852,6 +4850,10 @@ PHP_IMAP_EXPORT void mm_dlog(char *str)
 
 PHP_IMAP_EXPORT void mm_login(NETMBX *mb, char *user, char *pwd, long trial)
 {
+	if (!IMAPG(imap_user) || !IMAPG(imap_password)) {
+		*user = *pwd = '\0';
+		return;
+	}
 
 	if (*mb->user) {
 		strlcpy (user, mb->user, MAILTMPLEN);
