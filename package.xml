@@ -21,9 +21,9 @@
   <email>derick@php.net</email>
   <active>no</active>
  </lead>
- <date>2026-10-12</date>
+ <date>2026-12-27</date>
  <version>
-  <release>1.1.2</release>
+  <release>1.1.3</release>
   <api>1.0.0</api>
  </version>
  <stability>
@@ -32,9 +32,11 @@
  </stability>
  <license uri="http://www.php.net/license/3_01.txt">PHP 3.01</license>
  <notes>
-- imap_mail() rejects line breaks in its address and subject arguments, except header folding (a line break followed by a space or tab). Before, they allowed header injection (GHSA-7j2h-8378-qm32).
-- imap_mail() returns false with a warning when the sendmail program fails or is killed.
-- configure finds Kerberos through krb5-multidev, so libc-client-dev is enough on Debian and Ubuntu.
+- Late QUOTA and ACL responses from the server no longer write to freed memory after imap_get_quota(), imap_get_quotaroot() or imap_getacl() (GHSA-hc23-f4x7-99f2).
+- imap_headers() no longer writes past its line buffer when a message has long keywords (GHSA-ww3r-8m2v-pqv5).
+- Each connection logs in with its own user name and password. Before, all connections used those of the last imap_open() (GHSA-cjjj-5823-j493).
+- imap_mime_header_decode() stops when it reaches memory_limit, instead of ending the PHP process on current PHP releases.
+- The DISABLE_AUTHENTICATOR option of imap_open() applies only to that call, not to every later one.
  </notes>
  <contents>
   <dir name="/">
@@ -179,6 +181,23 @@
   <configureoption name="with-imap-ssl" prompt="Include SSL Support" default="yes" />
  </extsrcrelease>
  <changelog>
+  <release>
+   <date>2026-10-12</date>
+   <version>
+    <release>1.1.2</release>
+    <api>1.0.0</api>
+   </version>
+   <stability>
+    <release>stable</release>
+    <api>stable</api>
+   </stability>
+   <license uri="http://www.php.net/license/3_01.txt">PHP 3.01</license>
+   <notes>
+- imap_mail() rejects line breaks in its address and subject arguments, except header folding (a line break followed by a space or tab). Before, they allowed header injection (GHSA-7j2h-8378-qm32).
+- imap_mail() returns false with a warning when the sendmail program fails or is killed.
+- configure finds Kerberos through krb5-multidev, so libc-client-dev is enough on Debian and Ubuntu.
+   </notes>
+  </release>
   <release>
    <date>2026-10-11</date>
    <version>
