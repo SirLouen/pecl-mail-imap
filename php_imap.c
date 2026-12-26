@@ -359,9 +359,14 @@ void mail_free_messagelist(MESSAGELIST **msglist, MESSAGELIST **tail)
 
 void mail_getquota(MAILSTREAM *stream, char *qroot, QUOTALIST *qlist)
 {
-	zval t_map, *return_value;
+	zval t_map, quota_list;
 
-	return_value = *IMAPG(quota_return);
+	if (Z_ISUNDEF(IMAPG(imap_quota_list))) {
+		return;
+	}
+	/* older PHP releases can abort the loop at memory_limit, so take the list out first */
+	ZVAL_COPY_VALUE(&quota_list, &IMAPG(imap_quota_list));
+	ZVAL_UNDEF(&IMAPG(imap_quota_list));
 
 /* put parsing code here */
 	for(; qlist; qlist = qlist->next) {
@@ -369,14 +374,15 @@ void mail_getquota(MAILSTREAM *stream, char *qroot, QUOTALIST *qlist)
 		if (strncmp(qlist->name, "STORAGE", 7) == 0)
 		{
 			/* this is to add backwards compatibility */
-			add_assoc_long_ex(return_value, "usage", sizeof("usage") - 1, qlist->usage);
-			add_assoc_long_ex(return_value, "limit", sizeof("limit") - 1, qlist->limit);
+			add_assoc_long_ex(&quota_list, "usage", sizeof("usage") - 1, qlist->usage);
+			add_assoc_long_ex(&quota_list, "limit", sizeof("limit") - 1, qlist->limit);
 		}
 
 		add_assoc_long_ex(&t_map, "usage", sizeof("usage") - 1, qlist->usage);
 		add_assoc_long_ex(&t_map, "limit", sizeof("limit") - 1, qlist->limit);
-		add_assoc_zval_ex(return_value, qlist->name, strlen(qlist->name), &t_map);
+		add_assoc_zval_ex(&quota_list, qlist->name, strlen(qlist->name), &t_map);
 	}
+	ZVAL_COPY_VALUE(&IMAPG(imap_quota_list), &quota_list);
 }
 /* }}} */
 
@@ -387,11 +393,19 @@ void mail_getquota(MAILSTREAM *stream, char *qroot, QUOTALIST *qlist)
  */
 void mail_getacl(MAILSTREAM *stream, char *mailbox, ACLLIST *alist)
 {
+	zval acl_list;
+
+	if (Z_ISUNDEF(IMAPG(imap_acl_list))) {
+		return;
+	}
+	ZVAL_COPY_VALUE(&acl_list, &IMAPG(imap_acl_list));
+	ZVAL_UNDEF(&IMAPG(imap_acl_list));
 
 	/* walk through the ACLLIST */
 	for(; alist; alist = alist->next) {
-		add_assoc_stringl(IMAPG(imap_acl_list), alist->identifier, alist->rights, strlen(alist->rights));
+		add_assoc_stringl(&acl_list, alist->identifier, alist->rights, strlen(alist->rights));
 	}
+	ZVAL_COPY_VALUE(&IMAPG(imap_acl_list), &acl_list);
 }
 /* }}} */
 #endif
@@ -421,8 +435,8 @@ static PHP_GINIT_FUNCTION(imap)
 
 	imap_globals->folderlist_style = FLIST_ARRAY;
 #if defined(HAVE_IMAP2000) || defined(HAVE_IMAP2001)
-	imap_globals->quota_return = NIL;
-	imap_globals->imap_acl_list = NIL;
+	ZVAL_UNDEF(&imap_globals->imap_quota_list);
+	ZVAL_UNDEF(&imap_globals->imap_acl_list);
 #endif
 	imap_globals->gets_stream = NIL;
 }
@@ -924,12 +938,14 @@ PHP_FUNCTION(imap_get_quota)
 
 	GET_IMAP_STREAM(imap_conn_struct, imap_conn_obj);
 
-	array_init(return_value);
-	IMAPG(quota_return) = &return_value;
+	array_init(&IMAPG(imap_quota_list));
 
 	/* set the callback for the GET_QUOTA function */
 	mail_parameters(NIL, SET_QUOTA, (void *) mail_getquota);
-	if (!imap_getquota(imap_conn_struct->imap_stream, ZSTR_VAL(qroot))) {
+	bool is_getquota_ok = imap_getquota(imap_conn_struct->imap_stream, ZSTR_VAL(qroot));
+	ZVAL_COPY_VALUE(return_value, &IMAPG(imap_quota_list));
+	ZVAL_UNDEF(&IMAPG(imap_quota_list));
+	if (!is_getquota_ok) {
 		php_error_docref(NULL, E_WARNING, "C-client imap_getquota failed");
 		zend_array_destroy(Z_ARR_P(return_value));
 		RETURN_FALSE;
@@ -950,12 +966,14 @@ PHP_FUNCTION(imap_get_quotaroot)
 
 	GET_IMAP_STREAM(imap_conn_struct, imap_conn_obj);
 
-	array_init(return_value);
-	IMAPG(quota_return) = &return_value;
+	array_init(&IMAPG(imap_quota_list));
 
 	/* set the callback for the GET_QUOTAROOT function */
 	mail_parameters(NIL, SET_QUOTA, (void *) mail_getquota);
-	if (!imap_getquotaroot(imap_conn_struct->imap_stream, ZSTR_VAL(mbox))) {
+	bool is_getquotaroot_ok = imap_getquotaroot(imap_conn_struct->imap_stream, ZSTR_VAL(mbox));
+	ZVAL_COPY_VALUE(return_value, &IMAPG(imap_quota_list));
+	ZVAL_UNDEF(&IMAPG(imap_quota_list));
+	if (!is_getquotaroot_ok) {
 		php_error_docref(NULL, E_WARNING, "C-client imap_getquotaroot failed");
 		zend_array_destroy(Z_ARR_P(return_value));
 		RETURN_FALSE;
@@ -1016,20 +1034,18 @@ PHP_FUNCTION(imap_getacl)
 
 	GET_IMAP_STREAM(imap_conn_struct, imap_conn_obj);
 
-	/* initializing the special array for the return values */
-	array_init(return_value);
-
-	IMAPG(imap_acl_list) = return_value;
+	array_init(&IMAPG(imap_acl_list));
 
 	/* set the callback for the GET_ACL function */
 	mail_parameters(NIL, SET_ACL, (void *) mail_getacl);
-	if (!imap_getacl(imap_conn_struct->imap_stream, ZSTR_VAL(mailbox))) {
+	bool is_getacl_ok = imap_getacl(imap_conn_struct->imap_stream, ZSTR_VAL(mailbox));
+	ZVAL_COPY_VALUE(return_value, &IMAPG(imap_acl_list));
+	ZVAL_UNDEF(&IMAPG(imap_acl_list));
+	if (!is_getacl_ok) {
 		php_error(E_WARNING, "c-client imap_getacl failed");
 		zend_array_destroy(Z_ARR_P(return_value));
 		RETURN_FALSE;
 	}
-
-	IMAPG(imap_acl_list) = NIL;
 }
 /* }}} */
 #endif /* HAVE_IMAP2000 || HAVE_IMAP2001 */

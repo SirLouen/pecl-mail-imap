@@ -139,8 +139,8 @@ ZEND_BEGIN_MODULE_GLOBALS(imap)
 	unsigned long status_uidnext;
 	unsigned long status_uidvalidity;
 #if defined(HAVE_IMAP2000) || defined(HAVE_IMAP2001)
-	zval **quota_return;
-	zval *imap_acl_list;
+	zval imap_quota_list;
+	zval imap_acl_list;
 #endif
 	/* php_stream for php_mail_gets() */
 	php_stream *gets_stream;
