@@ -88,13 +88,12 @@ Debian 13 has no c-client package, but `Ondřej Surý's repository
 Debian::
 
 	sudo apt-get install curl ca-certificates unzip
-	curl -fsSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb
-	sudo dpkg -i /tmp/debsuryorg-archive-keyring.deb
+	curl -fsSLO https://packages.sury.org/debsuryorg-archive-keyring.deb && sudo dpkg -i debsuryorg-archive-keyring.deb
 	echo "deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ trixie main" | sudo tee /etc/apt/sources.list.d/sury-php.list
 	sudo tee /etc/apt/preferences.d/sury-c-client <<'EOF'
 	Package: *
 	Pin: origin packages.sury.org
-	Pin-Priority: 1
+	Pin-Priority: -1
 
 	Package: libc-client2007e libc-client2007e-dev mlock
 	Pin: origin packages.sury.org
