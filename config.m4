@@ -244,6 +244,7 @@ if test "$PHP_IMAP" != "no"; then
     for lib in c-client4 c-client imap; do
       IMAP_LIB=$lib
       IMAP_LIB_CHK($PHP_LIBDIR)
+      IMAP_LIB_CHK(lib)
       IMAP_LIB_CHK(c-client)
     done
 
