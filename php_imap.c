@@ -1138,9 +1138,9 @@ PHP_FUNCTION(imap_headers)
 	zval *imap_conn_obj;
 	php_imap_object *imap_conn_struct;
 	unsigned long i;
-	char *t;
 	unsigned int msgno;
 	char tmp[MAILTMPLEN];
+	char subject[MAILTMPLEN];
 
 	if (zend_parse_parameters(ZEND_NUM_ARGS(), "O", &imap_conn_obj, php_imap_ce) == FAILURE) {
 		RETURN_THROWS();
@@ -1174,8 +1174,9 @@ PHP_FUNCTION(imap_headers)
 			}
 			strlcat(tmp, "} ", sizeof(tmp));
 		}
-		mail_fetchsubject(t = tmp + strlen(tmp), imap_conn_struct->imap_stream, msgno, (long)25);
-		snprintf(t += strlen(t), sizeof(tmp) - strlen(tmp), " (%ld chars)", cache->rfc822_size);
+		mail_fetchsubject(subject, imap_conn_struct->imap_stream, msgno, (long)25);
+		strlcat(tmp, subject, sizeof(tmp));
+		snprintf(tmp + strlen(tmp), sizeof(tmp) - strlen(tmp), " (%ld chars)", cache->rfc822_size);
 		add_next_index_string(return_value, tmp);
 	}
 }

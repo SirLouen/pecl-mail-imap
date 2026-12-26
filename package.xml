@@ -125,6 +125,7 @@
      <file role="test" name="imap_getacl_late_response.phpt" />
      <file role="test" name="imap_getsubscribed_basic.phpt" />
      <file role="test" name="imap_headerinfo_basic.phpt" />
+     <file role="test" name="imap_headers_long_keywords.phpt" />
      <file role="test" name="imap_is_open.phpt" />
      <file role="test" name="imap_list_basic.phpt" />
      <file role="test" name="imap_lsub_basic.phpt" />
