@@ -79,6 +79,33 @@ This also installs the Kerberos and SSL development libraries that this
 c-client is built with, and Kerberos and SSL support are enabled
 automatically.
 
+Debian 13
+~~~~~~~~~
+
+Debian 13 has no c-client package, but `Ondřej Surý's repository
+<https://packages.sury.org/php/>`_ still builds it. The preferences file makes
+``apt`` take only c-client from there, so your PHP packages keep coming from
+Debian::
+
+	sudo apt-get install curl ca-certificates unzip
+	curl -fsSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb
+	sudo dpkg -i /tmp/debsuryorg-archive-keyring.deb
+	echo "deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ trixie main" | sudo tee /etc/apt/sources.list.d/sury-php.list
+	sudo tee /etc/apt/preferences.d/sury-c-client <<'EOF'
+	Package: *
+	Pin: origin packages.sury.org
+	Pin-Priority: 1
+
+	Package: libc-client2007e libc-client2007e-dev mlock
+	Pin: origin packages.sury.org
+	Pin-Priority: 500
+	EOF
+	sudo apt-get update
+	sudo apt-get install libc-client2007e-dev
+
+If your PHP packages already come from that repository, you only need the last
+command.
+
 Alpine Linux
 ~~~~~~~~~~~~
 
