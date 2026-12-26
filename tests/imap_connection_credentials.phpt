@@ -2,6 +2,8 @@
 Each IMAP\Connection logs in with its own credentials
 --EXTENSIONS--
 imap
+--SKIPIF--
+<?php if (PHP_OS_FAMILY === 'Windows') die('skip Windows pipes are always blocking'); ?>
 --FILE--
 <?php
 $server_process = proc_open([PHP_BINARY, '-n', __DIR__ . '/setup/login_server.inc'], [['pipe', 'r'], ['pipe', 'w'], ['redirect', 1]], $pipes);
