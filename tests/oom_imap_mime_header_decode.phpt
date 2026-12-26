@@ -2,6 +2,10 @@
 imap_mime_header_decode() doesn't reach hard limit
 --EXTENSIONS--
 imap
+--SKIPIF--
+<?php
+if (getenv("USE_ZEND_ALLOC") === "0") die("skip Zend MM disabled");
+?>
 --INI--
 memory_limit=8M
 --FILE--
