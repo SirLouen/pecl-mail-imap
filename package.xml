@@ -51,6 +51,7 @@
        <file role="test" name="clean.inc" />
        <file role="test" name="dovecot.conf" />
        <file role="test" name="dovecotpass" />
+       <file role="test" name="fake_imap_server.inc" />
        <file role="test" name="imap_include.inc" />
        <file role="test" name="setup.sh" />
        <file role="test" name="skipif.inc" />
@@ -120,6 +121,8 @@
      <file role="test" name="imap_fetchstructure_uid.phpt" />
      <file role="test" name="imap_final.phpt" />
      <file role="test" name="imap_gc_error.phpt" />
+     <file role="test" name="imap_get_quota_late_response.phpt" />
+     <file role="test" name="imap_getacl_late_response.phpt" />
      <file role="test" name="imap_getsubscribed_basic.phpt" />
      <file role="test" name="imap_headerinfo_basic.phpt" />
      <file role="test" name="imap_is_open.phpt" />
