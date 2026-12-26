@@ -153,6 +153,7 @@
      <file role="test" name="imap_utf8.phpt" />
      <file role="test" name="imap_utf8_to_mutf7_basic.phpt" />
      <file role="test" name="nil_constant.phpt" />
+     <file role="test" name="oom_imap_mime_header_decode.phpt" />
    </dir> <!-- examples -->
   </dir> <!-- / -->
  </contents>
