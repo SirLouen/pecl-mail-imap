@@ -53,6 +53,7 @@
        <file role="test" name="dovecotpass" />
        <file role="test" name="fake_imap_server.inc" />
        <file role="test" name="imap_include.inc" />
+       <file role="test" name="login_server.inc" />
        <file role="test" name="setup.sh" />
        <file role="test" name="skipif.inc" />
      </dir>
@@ -97,6 +98,7 @@
      <file role="test" name="imap_close_basic.phpt" />
      <file role="test" name="imap_close_prototype.phpt" />
      <file role="test" name="imap_close_variation4.phpt" />
+     <file role="test" name="imap_connection_credentials.phpt" />
      <file role="test" name="imap_connection_free.phpt" />
      <file role="test" name="imap_constructor.phpt" />
      <file role="test" name="imap_createmailbox_basic.phpt" />
