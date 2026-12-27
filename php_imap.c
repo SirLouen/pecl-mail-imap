@@ -935,6 +935,16 @@ PHP_FUNCTION(imap_num_recent)
 /* }}} */
 
 #if defined(HAVE_IMAP2000) || defined(HAVE_IMAP2001)
+/* c-client calls abort() when its quota and ACL functions get a mailbox that is not IMAP */
+static bool uses_imap_driver(MAILSTREAM *stream)
+{
+	if (stream->dtb == &imapdriver) {
+		return true;
+	}
+	mm_log("Quotas and ACLs are only available on IMAP servers", ERROR);
+	return false;
+}
+
 /* {{{ Returns the quota set to the mailbox account qroot */
 PHP_FUNCTION(imap_get_quota)
 {
@@ -952,7 +962,7 @@ PHP_FUNCTION(imap_get_quota)
 
 	/* set the callback for the GET_QUOTA function */
 	mail_parameters(NIL, SET_QUOTA, (void *) mail_getquota);
-	bool is_getquota_ok = imap_getquota(imap_conn_struct->imap_stream, ZSTR_VAL(qroot));
+	bool is_getquota_ok = uses_imap_driver(imap_conn_struct->imap_stream) && imap_getquota(imap_conn_struct->imap_stream, ZSTR_VAL(qroot));
 	ZVAL_COPY_VALUE(return_value, &IMAPG(imap_quota_list));
 	ZVAL_UNDEF(&IMAPG(imap_quota_list));
 	if (!is_getquota_ok) {
@@ -980,7 +990,7 @@ PHP_FUNCTION(imap_get_quotaroot)
 
 	/* set the callback for the GET_QUOTAROOT function */
 	mail_parameters(NIL, SET_QUOTA, (void *) mail_getquota);
-	bool is_getquotaroot_ok = imap_getquotaroot(imap_conn_struct->imap_stream, ZSTR_VAL(mbox));
+	bool is_getquotaroot_ok = uses_imap_driver(imap_conn_struct->imap_stream) && imap_getquotaroot(imap_conn_struct->imap_stream, ZSTR_VAL(mbox));
 	ZVAL_COPY_VALUE(return_value, &IMAPG(imap_quota_list));
 	ZVAL_UNDEF(&IMAPG(imap_quota_list));
 	if (!is_getquotaroot_ok) {
@@ -1010,7 +1020,7 @@ PHP_FUNCTION(imap_set_quota)
 	limits.text.size = mailbox_size;
 	limits.next = NIL;
 
-	RETURN_BOOL(imap_setquota(imap_conn_struct->imap_stream, ZSTR_VAL(qroot), &limits));
+	RETURN_BOOL(uses_imap_driver(imap_conn_struct->imap_stream) && imap_setquota(imap_conn_struct->imap_stream, ZSTR_VAL(qroot), &limits));
 }
 /* }}} */
 
@@ -1027,7 +1037,7 @@ PHP_FUNCTION(imap_setacl)
 
 	GET_IMAP_STREAM(imap_conn_struct, imap_conn_obj);
 
-	RETURN_BOOL(imap_setacl(imap_conn_struct->imap_stream, ZSTR_VAL(mailbox), ZSTR_VAL(id), ZSTR_VAL(rights)));
+	RETURN_BOOL(uses_imap_driver(imap_conn_struct->imap_stream) && imap_setacl(imap_conn_struct->imap_stream, ZSTR_VAL(mailbox), ZSTR_VAL(id), ZSTR_VAL(rights)));
 }
 /* }}} */
 
@@ -1048,7 +1058,7 @@ PHP_FUNCTION(imap_getacl)
 
 	/* set the callback for the GET_ACL function */
 	mail_parameters(NIL, SET_ACL, (void *) mail_getacl);
-	bool is_getacl_ok = imap_getacl(imap_conn_struct->imap_stream, ZSTR_VAL(mailbox));
+	bool is_getacl_ok = uses_imap_driver(imap_conn_struct->imap_stream) && imap_getacl(imap_conn_struct->imap_stream, ZSTR_VAL(mailbox));
 	ZVAL_COPY_VALUE(return_value, &IMAPG(imap_acl_list));
 	ZVAL_UNDEF(&IMAPG(imap_acl_list));
 	if (!is_getacl_ok) {
