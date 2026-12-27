@@ -141,6 +141,7 @@
      <file role="test" name="imap_open_error.phpt" />
      <file role="test" name="imap_open_local_mailbox_twice.phpt" />
      <file role="test" name="imap_open_with_cl_expunge.phpt" />
+     <file role="test" name="imap_prototype_connection.phpt" />
      <file role="test" name="imap_renamemailbox_basic.phpt" />
      <file role="test" name="imap_reopen_with_cl_expunge.phpt" />
      <file role="test" name="imap_rfc822_parse_headers_basic.phpt" />

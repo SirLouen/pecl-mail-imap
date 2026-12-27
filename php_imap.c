@@ -218,7 +218,7 @@ static void imap_object_destroy(zend_object *zobj) {
 	zend_object_std_dtor(zobj);
 }
 
-#define GET_IMAP_STREAM(imap_conn_struct, zval_imap_obj) \
+#define GET_IMAP_STREAM_OR_PROTOTYPE(imap_conn_struct, zval_imap_obj) \
 	imap_conn_struct = imap_object_from_zend_object(Z_OBJ_P(zval_imap_obj)); \
 	if (imap_conn_struct->imap_stream == NULL) { \
 		zend_throw_exception(zend_ce_value_error, "IMAP\\Connection is already closed", 0); \
@@ -226,6 +226,14 @@ static void imap_object_destroy(zend_object *zobj) {
 	} \
 	IMAPG(imap_user) = ZSTR_VAL(imap_conn_struct->user); \
 	IMAPG(imap_password) = ZSTR_VAL(imap_conn_struct->password)
+
+/* A prototype has no connection or mailbox data, so most c-client functions crash on it */
+#define GET_IMAP_STREAM(imap_conn_struct, zval_imap_obj) \
+	GET_IMAP_STREAM_OR_PROTOTYPE(imap_conn_struct, zval_imap_obj); \
+	if (imap_conn_struct->flags & OP_PROTOTYPE) { \
+		zend_throw_exception(zend_ce_value_error, "IMAP\\Connection was opened with OP_PROTOTYPE and cannot be used with this function", 0); \
+		RETURN_THROWS(); \
+	}
 
 #define PHP_IMAP_CHECK_MSGNO_MAYBE_UID_PRE_FLAG_CHECKS(msgindex, arg_pos) \
 	if (msgindex < 1) { \
@@ -866,7 +874,7 @@ PHP_FUNCTION(imap_append)
 
 	/* TODO Check if flags are valid (documentation is not present on php.net so need to check this first) */
 
-	GET_IMAP_STREAM(imap_conn_struct, imap_conn_obj);
+	GET_IMAP_STREAM_OR_PROTOTYPE(imap_conn_struct, imap_conn_obj);
 
 	INIT (&st, mail_string, (void *) ZSTR_VAL(message), ZSTR_LEN(message));
 
@@ -1106,7 +1114,7 @@ PHP_FUNCTION(imap_close)
 		RETURN_THROWS();
 	}
 
-	GET_IMAP_STREAM(imap_conn_struct, imap_conn_obj);
+	GET_IMAP_STREAM_OR_PROTOTYPE(imap_conn_struct, imap_conn_obj);
 
 	if (options) {
 		/* Check that flags is exactly equal to PHP_EXPUNGE or zero */
@@ -1287,7 +1295,7 @@ PHP_FUNCTION(imap_createmailbox)
 		RETURN_THROWS();
 	}
 
-	GET_IMAP_STREAM(imap_conn_struct, imap_conn_obj);
+	GET_IMAP_STREAM_OR_PROTOTYPE(imap_conn_struct, imap_conn_obj);
 
 	if (mail_create(imap_conn_struct->imap_stream, ZSTR_VAL(folder)) == T) {
 		RETURN_TRUE;
@@ -1308,7 +1316,7 @@ PHP_FUNCTION(imap_renamemailbox)
 		RETURN_THROWS();
 	}
 
-	GET_IMAP_STREAM(imap_conn_struct, imap_conn_obj);
+	GET_IMAP_STREAM_OR_PROTOTYPE(imap_conn_struct, imap_conn_obj);
 
 	if (mail_rename(imap_conn_struct->imap_stream, ZSTR_VAL(old_mailbox), ZSTR_VAL(new_mailbox)) == T) {
 		RETURN_TRUE;
@@ -1329,7 +1337,7 @@ PHP_FUNCTION(imap_deletemailbox)
 		RETURN_THROWS();
 	}
 
-	GET_IMAP_STREAM(imap_conn_struct, imap_conn_obj);
+	GET_IMAP_STREAM_OR_PROTOTYPE(imap_conn_struct, imap_conn_obj);
 
 	if (mail_delete(imap_conn_struct->imap_stream, ZSTR_VAL(folder)) == T) {
 		RETURN_TRUE;
@@ -1351,7 +1359,7 @@ PHP_FUNCTION(imap_list)
 		RETURN_THROWS();
 	}
 
-	GET_IMAP_STREAM(imap_conn_struct, imap_conn_obj);
+	GET_IMAP_STREAM_OR_PROTOTYPE(imap_conn_struct, imap_conn_obj);
 
 	/* set flag for normal, old mailbox list */
 	IMAPG(folderlist_style) = FLIST_ARRAY;
@@ -1414,7 +1422,7 @@ PHP_FUNCTION(imap_getmailboxes)
 		RETURN_THROWS();
 	}
 
-	GET_IMAP_STREAM(imap_conn_struct, imap_conn_obj);
+	GET_IMAP_STREAM_OR_PROTOTYPE(imap_conn_struct, imap_conn_obj);
 
 	/* set flag for new, improved array of objects mailbox list */
 	IMAPG(folderlist_style) = FLIST_OBJECT;
@@ -1451,7 +1459,7 @@ PHP_FUNCTION(imap_listscan)
 		RETURN_THROWS();
 	}
 
-	GET_IMAP_STREAM(imap_conn_struct, imap_conn_obj);
+	GET_IMAP_STREAM_OR_PROTOTYPE(imap_conn_struct, imap_conn_obj);
 
 	IMAPG(imap_folders) = NIL;
 	mail_scan(imap_conn_struct->imap_stream, ZSTR_VAL(ref), ZSTR_VAL(pat), ZSTR_VAL(content));
