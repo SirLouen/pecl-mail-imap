@@ -16,8 +16,8 @@ if (posix_geteuid() === 0) {
     posix_setuid($nobodyUser['uid']);
 }
 
-$homeDirectory = sys_get_temp_dir() . '/imap_open_local_mailbox_twice';
-mkdir($homeDirectory);
+$homeDirectory = sys_get_temp_dir() . '/imap_open_local_mailbox_twice_' . md5(__DIR__);
+@mkdir($homeDirectory);
 putenv("HOME=$homeDirectory");
 foreach (['orders.mbox', 'archive.mbox'] as $mailbox) {
     file_put_contents("$homeDirectory/$mailbox", "From MAILER-DAEMON Thu Jan  1 00:00:00 2026\nSubject: test\n\nbody\n\n");
@@ -39,7 +39,7 @@ var_dump(imap_num_msg($ordersConnection));
 ?>
 --CLEAN--
 <?php
-$homeDirectory = sys_get_temp_dir() . '/imap_open_local_mailbox_twice';
+$homeDirectory = sys_get_temp_dir() . '/imap_open_local_mailbox_twice_' . md5(__DIR__);
 unlink("$homeDirectory/orders.mbox");
 unlink("$homeDirectory/archive.mbox");
 rmdir($homeDirectory);
