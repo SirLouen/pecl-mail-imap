@@ -69,6 +69,9 @@ MAILSTREAM DEFAULTPROTO;
 #ifndef SENDBUFLEN
 #define SENDBUFLEN 16385
 #endif
+#ifndef OP_NOKOD
+#define OP_NOKOD 0
+#endif
 #ifndef ZEND_HAS_OOM
 #define ZEND_HAS_OOM() 0
 #endif
@@ -721,7 +724,8 @@ PHP_FUNCTION(imap_open)
 		php_imap_set_authenticators(disabled_auth_method, DISABLE_AUTHENTICATOR);
 	}
 	ZEND_IGNORE_LEAKS_BEGIN();
-	imap_stream = mail_open(NIL, ZSTR_VAL(mailbox), flags);
+	/* Without OP_NOKOD, c-client kills the process that has a local mailbox open, even this one */
+	imap_stream = mail_open(NIL, ZSTR_VAL(mailbox), flags | OP_NOKOD);
 	ZEND_IGNORE_LEAKS_END();
 	if (disabled_auth_method) {
 		php_imap_set_authenticators(disabled_auth_method, ENABLE_AUTHENTICATOR);
@@ -792,7 +796,7 @@ PHP_FUNCTION(imap_reopen)
 		RETURN_FALSE;
 	}
 
-	imap_conn_struct->imap_stream = mail_open(imap_conn_struct->imap_stream, ZSTR_VAL(mailbox), flags);
+	imap_conn_struct->imap_stream = mail_open(imap_conn_struct->imap_stream, ZSTR_VAL(mailbox), flags | OP_NOKOD);
 	if (imap_conn_struct->imap_stream == NIL) {
 		/* IMAP\Connection object will release it self. */
 		php_error_docref(NULL, E_WARNING, "Couldn't re-open stream");
