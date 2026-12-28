@@ -533,51 +533,47 @@ PHP_RINIT_FUNCTION(imap)
 }
 /* }}} */
 
-static void free_errorlist(void)
+/* Both lists are detached first: the user's error handler can call imap functions that change them */
+static void report_and_free_errors(void)
 {
-	ERRORLIST *ecur = NIL;
+	ERRORLIST *errors = IMAPG(imap_errorstack);
+	IMAPG(imap_errorstack) = NIL;
 
-	if (IMAPG(imap_errorstack) != NIL) {
-		/* output any remaining errors at their original error level */
-		if (EG(error_reporting) & E_NOTICE) {
-			zend_try {
-				ecur = IMAPG(imap_errorstack);
-				while (ecur != NIL) {
-					php_error_docref(NULL, E_NOTICE, "%s (errflg=%ld)", ecur->LTEXT, ecur->errflg);
-					ecur = ecur->next;
-				}
-			} zend_end_try();
-		}
-		mail_free_errorlist(&IMAPG(imap_errorstack));
-		IMAPG(imap_errorstack) = NIL;
+	/* output any remaining errors at their original error level */
+	if (EG(error_reporting) & E_NOTICE) {
+		zend_try {
+			for (ERRORLIST *error = errors; error != NIL; error = error->next) {
+				php_error_docref(NULL, E_NOTICE, "%s (errflg=%ld)", error->LTEXT, error->errflg);
+			}
+		} zend_end_try();
 	}
+	mail_free_errorlist(&errors);
 }
 
-static void free_stringlist(void)
+static void report_and_free_alerts(void)
 {
-	STRINGLIST *acur = NIL;
+	STRINGLIST *alerts = IMAPG(imap_alertstack);
+	IMAPG(imap_alertstack) = NIL;
 
-	if (IMAPG(imap_alertstack) != NIL) {
-		/* output any remaining alerts at E_NOTICE level */
-		if (EG(error_reporting) & E_NOTICE) {
-			zend_try {
-				acur = IMAPG(imap_alertstack);
-				while (acur != NIL) {
-					php_error_docref(NULL, E_NOTICE, "%s", acur->LTEXT);
-					acur = acur->next;
-				}
-			} zend_end_try();
-		}
-		mail_free_stringlist(&IMAPG(imap_alertstack));
-		IMAPG(imap_alertstack) = NIL;
+	/* output any remaining alerts at E_NOTICE level */
+	if (EG(error_reporting) & E_NOTICE) {
+		zend_try {
+			for (STRINGLIST *alert = alerts; alert != NIL; alert = alert->next) {
+				php_error_docref(NULL, E_NOTICE, "%s", alert->LTEXT);
+			}
+		} zend_end_try();
 	}
+	mail_free_stringlist(&alerts);
 }
 
 /* {{{ PHP_RSHUTDOWN_FUNCTION */
 PHP_RSHUTDOWN_FUNCTION(imap)
 {
-	free_errorlist();
-	free_stringlist();
+	report_and_free_errors();
+	report_and_free_alerts();
+	/* Added by the user's error handler in the meantime */
+	mail_free_errorlist(&IMAPG(imap_errorstack));
+	mail_free_stringlist(&IMAPG(imap_alertstack));
 	return SUCCESS;
 }
 /* }}} */
