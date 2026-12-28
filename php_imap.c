@@ -533,12 +533,8 @@ PHP_RINIT_FUNCTION(imap)
 }
 /* }}} */
 
-/* Both lists are detached first: the user's error handler can call imap functions that change them */
-static void report_and_free_errors(void)
+static void report_and_free_errors(ERRORLIST *errors)
 {
-	ERRORLIST *errors = IMAPG(imap_errorstack);
-	IMAPG(imap_errorstack) = NIL;
-
 	/* output any remaining errors at their original error level */
 	if (EG(error_reporting) & E_NOTICE) {
 		zend_try {
@@ -550,11 +546,8 @@ static void report_and_free_errors(void)
 	mail_free_errorlist(&errors);
 }
 
-static void report_and_free_alerts(void)
+static void report_and_free_alerts(STRINGLIST *alerts)
 {
-	STRINGLIST *alerts = IMAPG(imap_alertstack);
-	IMAPG(imap_alertstack) = NIL;
-
 	/* output any remaining alerts at E_NOTICE level */
 	if (EG(error_reporting) & E_NOTICE) {
 		zend_try {
@@ -569,8 +562,14 @@ static void report_and_free_alerts(void)
 /* {{{ PHP_RSHUTDOWN_FUNCTION */
 PHP_RSHUTDOWN_FUNCTION(imap)
 {
-	report_and_free_errors();
-	report_and_free_alerts();
+	/* Detached first: the user's error handler can call imap functions that change both lists */
+	ERRORLIST *errors = IMAPG(imap_errorstack);
+	STRINGLIST *alerts = IMAPG(imap_alertstack);
+	IMAPG(imap_errorstack) = NIL;
+	IMAPG(imap_alertstack) = NIL;
+
+	report_and_free_errors(errors);
+	report_and_free_alerts(alerts);
 	/* Added by the user's error handler in the meantime */
 	mail_free_errorlist(&IMAPG(imap_errorstack));
 	mail_free_stringlist(&IMAPG(imap_alertstack));

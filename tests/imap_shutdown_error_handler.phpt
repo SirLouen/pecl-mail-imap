@@ -8,7 +8,8 @@ require __DIR__ . '/setup/fake_imap_server.inc';
 
 set_error_handler(function (int $level, string $message) {
     echo $message, "\n";
-    str_contains($message, '[ALERT]') ? imap_alerts() : imap_errors();
+    imap_errors();
+    imap_alerts();
     imap_rfc822_parse_adrlist('user@[127.0.0.1', ''); // adds an error
 });
 
