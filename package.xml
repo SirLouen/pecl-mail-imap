@@ -153,6 +153,7 @@
      <file role="test" name="imap_search_basic.phpt" />
      <file role="test" name="imap_setflag_full_basic.phpt" />
      <file role="test" name="imap_setflag_full_uid.phpt" />
+     <file role="test" name="imap_shutdown_error_handler.phpt" />
      <file role="test" name="imap_sort_uid.phpt" />
      <file role="test" name="imap_timeout_basic.phpt" />
      <file role="test" name="imap_undelete_basic.phpt" />
