@@ -166,6 +166,7 @@ typedef struct _php_imap_object {
 	long flags;
 	zend_string *user;
 	zend_string *password;
+	zval disabled_authenticators;
 	zend_object std;
 } php_imap_object;
 
@@ -184,6 +185,7 @@ static zend_object* imap_object_create(zend_class_entry* ce) {
 	obj->flags = 0;
 	obj->user = NULL;
 	obj->password = NULL;
+	ZVAL_UNDEF(&obj->disabled_authenticators);
 	zend_object_std_init(zobj, ce);
 	object_properties_init(zobj, ce);
 	zobj->handlers = &imap_object_handlers;
@@ -214,6 +216,7 @@ static void imap_object_destroy(zend_object *zobj) {
 		zend_string_release(obj->user);
 		zend_string_release(obj->password);
 	}
+	zval_ptr_dtor(&obj->disabled_authenticators);
 
 	zend_object_std_dtor(zobj);
 }
@@ -620,7 +623,7 @@ PHP_MINFO_FUNCTION(imap)
 /**
  * Disables or enables each authenticator named in the DISABLE_AUTHENTICATOR option.
  *
- * @param names    The option value, a string or an array of strings, already validated
+ * @param names    The option value, a string or an array of strings, already validated, or undefined
  * @param function DISABLE_AUTHENTICATOR or ENABLE_AUTHENTICATOR
  */
 static void php_imap_set_authenticators(zval *names, long function)
@@ -629,6 +632,9 @@ static void php_imap_set_authenticators(zval *names, long function)
 		if (Z_STRLEN_P(names) > 1) {
 			mail_parameters(NIL, function, (void *) Z_STRVAL_P(names));
 		}
+		return;
+	}
+	if (Z_TYPE_P(names) != IS_ARRAY) {
 		return;
 	}
 	for (uint32_t i = 0; i < zend_hash_num_elements(Z_ARRVAL_P(names)); i++) {
@@ -746,6 +752,9 @@ PHP_FUNCTION(imap_open)
 	imap_object_from_zend_object(Z_OBJ_P(return_value))->flags = cl_flags;
 	imap_object_from_zend_object(Z_OBJ_P(return_value))->user = zend_string_copy(user);
 	imap_object_from_zend_object(Z_OBJ_P(return_value))->password = zend_string_copy(passwd);
+	if (disabled_auth_method) {
+		ZVAL_COPY(&imap_object_from_zend_object(Z_OBJ_P(return_value))->disabled_authenticators, disabled_auth_method);
+	}
 }
 /* }}} */
 
@@ -799,7 +808,9 @@ PHP_FUNCTION(imap_reopen)
 		RETURN_FALSE;
 	}
 
+	php_imap_set_authenticators(&imap_conn_struct->disabled_authenticators, DISABLE_AUTHENTICATOR);
 	imap_conn_struct->imap_stream = mail_open(imap_conn_struct->imap_stream, ZSTR_VAL(mailbox), flags | OP_NOKOD);
+	php_imap_set_authenticators(&imap_conn_struct->disabled_authenticators, ENABLE_AUTHENTICATOR);
 	if (imap_conn_struct->imap_stream == NIL) {
 		/* IMAP\Connection object will release it self. */
 		php_error_docref(NULL, E_WARNING, "Couldn't re-open stream");
@@ -2825,7 +2836,11 @@ PHP_FUNCTION(imap_status)
 		RETURN_THROWS();
 	}
 
-	if (mail_status(imap_conn_struct->imap_stream, ZSTR_VAL(mbx), flags)) {
+	php_imap_set_authenticators(&imap_conn_struct->disabled_authenticators, DISABLE_AUTHENTICATOR);
+	long has_status = mail_status(imap_conn_struct->imap_stream, ZSTR_VAL(mbx), flags);
+	php_imap_set_authenticators(&imap_conn_struct->disabled_authenticators, ENABLE_AUTHENTICATOR);
+
+	if (has_status) {
 		object_init(return_value);
 
 		zend_update_property_long(

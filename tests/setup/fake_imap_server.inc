@@ -20,7 +20,7 @@ $server_socket = stream_socket_server('tcp://127.0.0.1:0', $error_code, $error_m
 echo substr(strrchr(stream_socket_get_name($server_socket, false), ':'), 1), "\n";
 $client = stream_socket_accept($server_socket, 10) or exit(1);
 stream_set_timeout($client, 10);
-fwrite($client, "* OK [CAPABILITY IMAP4rev1 ACL QUOTA] ready\r\n");
+fwrite($client, "* OK ready\r\n");
 while (($line = fgets($client)) !== false) {
     [$tag, $command] = explode(' ', rtrim($line, "\r\n"), 2);
     $command_name = strtok($command, ' ');
