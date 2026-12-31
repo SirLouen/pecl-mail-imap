@@ -160,6 +160,8 @@ ZEND_GET_MODULE(imap)
 /* Imap class entry definition */
 static zend_class_entry *php_imap_ce = NULL;
 static zend_object_handlers imap_object_handlers;
+static zend_long default_timeout;
+static bool is_settings_reset_needed = true;
 
 typedef struct _php_imap_object {
 	MAILSTREAM *imap_stream;
@@ -510,11 +512,7 @@ PHP_MINIT_FUNCTION(imap)
 	/* plug in our gets */
 	mail_parameters(NIL, SET_GETS, (void *) NIL);
 
-	/* set default timeout values */
-	mail_parameters(NIL, SET_OPENTIMEOUT, (void *) FG(default_socket_timeout));
-	mail_parameters(NIL, SET_READTIMEOUT, (void *) FG(default_socket_timeout));
-	mail_parameters(NIL, SET_WRITETIMEOUT, (void *) FG(default_socket_timeout));
-	mail_parameters(NIL, SET_CLOSETIMEOUT, (void *) FG(default_socket_timeout));
+	default_timeout = FG(default_socket_timeout);
 
 	if (!IMAPG(enable_rsh)) {
 		/* disable SSH and RSH, see https://bugs.php.net/bug.php?id=77153 */
@@ -529,6 +527,18 @@ PHP_MINIT_FUNCTION(imap)
 /* {{{ PHP_RINIT_FUNCTION */
 PHP_RINIT_FUNCTION(imap)
 {
+	/* c-client keeps these for the whole process. Without a change by a script they can come from /etc/c-client.cf */
+	if (is_settings_reset_needed) {
+		mail_parameters(NIL, SET_OPENTIMEOUT, (void *) default_timeout);
+		mail_parameters(NIL, SET_READTIMEOUT, (void *) default_timeout);
+		mail_parameters(NIL, SET_WRITETIMEOUT, (void *) default_timeout);
+		mail_parameters(NIL, SET_CLOSETIMEOUT, (void *) default_timeout);
+#ifdef SET_MAXLOGINTRIALS
+		mail_parameters(NIL, SET_MAXLOGINTRIALS, (void *) MAXLOGINTRIALS);
+#endif
+		is_settings_reset_needed = false;
+	}
+
 	IMAPG(imap_errorstack) = NIL;
 	IMAPG(imap_alertstack) = NIL;
 	IMAPG(gets_stream) = NIL;
@@ -750,6 +760,7 @@ PHP_FUNCTION(imap_open)
 #ifdef SET_MAXLOGINTRIALS
 	if (retries) {
 		mail_parameters(NIL, SET_MAXLOGINTRIALS, (void *) retries);
+		is_settings_reset_needed = true;
 	}
 #endif
 
@@ -825,6 +836,7 @@ PHP_FUNCTION(imap_reopen)
 #ifdef SET_MAXLOGINTRIALS
 	if (retries) {
 		mail_parameters(NIL, SET_MAXLOGINTRIALS, (void *) retries);
+		is_settings_reset_needed = true;
 	}
 #endif
 	/* local filename, need to perform open_basedir check */
@@ -4677,6 +4689,7 @@ PHP_FUNCTION(imap_timeout)
 		}
 
 		timeout = (zend_long) mail_parameters(NIL, timeout_type, (void *) timeout);
+		is_settings_reset_needed = true;
 		RETURN_TRUE;
 	} else {
 		RETURN_FALSE;
