@@ -27,7 +27,7 @@ while (($line = fgets($client)) !== false) {
     $response_lines = $responses[$command] ?? $responses[$command_name] ?? [];
     $tagged_response = str_starts_with((string) end($response_lines), 'NO ') ? array_pop($response_lines) : 'OK done';
     fwrite($client, implode("\r\n", [...$response_lines, "$tag $tagged_response"]) . "\r\n");
-    if ($command_name === 'LOGOUT') {
+    if (str_starts_with($response_lines[0] ?? '', '* BYE')) {
         break;
     }
 }

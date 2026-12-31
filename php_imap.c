@@ -646,6 +646,13 @@ static void php_imap_set_authenticators(zval *names, long function)
 	}
 }
 
+/* For c-client calls that can log in again, after a lost connection or for a mailbox on another server */
+#define PHP_IMAP_CALL_WITH_DISABLED_AUTHENTICATORS(imap_conn_struct, call) do { \
+	php_imap_set_authenticators(&(imap_conn_struct)->disabled_authenticators, DISABLE_AUTHENTICATOR); \
+	call; \
+	php_imap_set_authenticators(&(imap_conn_struct)->disabled_authenticators, ENABLE_AUTHENTICATOR); \
+} while (0)
+
 /* Only the names: other keys of the option are not validated and can hold the connection itself */
 static void php_imap_copy_authenticator_names(zval *copy, zval *names)
 {
@@ -825,9 +832,8 @@ PHP_FUNCTION(imap_reopen)
 		RETURN_FALSE;
 	}
 
-	php_imap_set_authenticators(&imap_conn_struct->disabled_authenticators, DISABLE_AUTHENTICATOR);
-	imap_conn_struct->imap_stream = mail_open(imap_conn_struct->imap_stream, ZSTR_VAL(mailbox), flags | OP_NOKOD);
-	php_imap_set_authenticators(&imap_conn_struct->disabled_authenticators, ENABLE_AUTHENTICATOR);
+	PHP_IMAP_CALL_WITH_DISABLED_AUTHENTICATORS(imap_conn_struct,
+		imap_conn_struct->imap_stream = mail_open(imap_conn_struct->imap_stream, ZSTR_VAL(mailbox), flags | OP_NOKOD));
 	if (imap_conn_struct->imap_stream == NIL) {
 		/* IMAP\Connection object will release it self. */
 		php_error_docref(NULL, E_WARNING, "Couldn't re-open stream");
@@ -901,7 +907,10 @@ PHP_FUNCTION(imap_append)
 
 	INIT (&st, mail_string, (void *) ZSTR_VAL(message), ZSTR_LEN(message));
 
-	if (mail_append_full(imap_conn_struct->imap_stream, ZSTR_VAL(folder), (flags ? ZSTR_VAL(flags) : NIL), (internal_date ? ZSTR_VAL(internal_date) : NIL), &st)) {
+	long is_appended;
+	PHP_IMAP_CALL_WITH_DISABLED_AUTHENTICATORS(imap_conn_struct,
+		is_appended = mail_append_full(imap_conn_struct->imap_stream, ZSTR_VAL(folder), (flags ? ZSTR_VAL(flags) : NIL), (internal_date ? ZSTR_VAL(internal_date) : NIL), &st));
+	if (is_appended) {
 		RETURN_TRUE;
 	} else {
 		RETURN_FALSE;
@@ -937,7 +946,9 @@ PHP_FUNCTION(imap_ping)
 
 	GET_IMAP_STREAM(imap_conn_struct, imap_conn_obj);
 
-	RETURN_BOOL(mail_ping(imap_conn_struct->imap_stream));
+	long is_alive;
+	PHP_IMAP_CALL_WITH_DISABLED_AUTHENTICATORS(imap_conn_struct, is_alive = mail_ping(imap_conn_struct->imap_stream));
+	RETURN_BOOL(is_alive);
 }
 /* }}} */
 
@@ -1330,7 +1341,10 @@ PHP_FUNCTION(imap_createmailbox)
 
 	GET_IMAP_STREAM_OR_PROTOTYPE(imap_conn_struct, imap_conn_obj);
 
-	if (mail_create(imap_conn_struct->imap_stream, ZSTR_VAL(folder)) == T) {
+	long is_created;
+	PHP_IMAP_CALL_WITH_DISABLED_AUTHENTICATORS(imap_conn_struct,
+		is_created = mail_create(imap_conn_struct->imap_stream, ZSTR_VAL(folder)));
+	if (is_created == T) {
 		RETURN_TRUE;
 	} else {
 		RETURN_FALSE;
@@ -1351,7 +1365,10 @@ PHP_FUNCTION(imap_renamemailbox)
 
 	GET_IMAP_STREAM_OR_PROTOTYPE(imap_conn_struct, imap_conn_obj);
 
-	if (mail_rename(imap_conn_struct->imap_stream, ZSTR_VAL(old_mailbox), ZSTR_VAL(new_mailbox)) == T) {
+	long is_renamed;
+	PHP_IMAP_CALL_WITH_DISABLED_AUTHENTICATORS(imap_conn_struct,
+		is_renamed = mail_rename(imap_conn_struct->imap_stream, ZSTR_VAL(old_mailbox), ZSTR_VAL(new_mailbox)));
+	if (is_renamed == T) {
 		RETURN_TRUE;
 	} else {
 		RETURN_FALSE;
@@ -1372,7 +1389,10 @@ PHP_FUNCTION(imap_deletemailbox)
 
 	GET_IMAP_STREAM_OR_PROTOTYPE(imap_conn_struct, imap_conn_obj);
 
-	if (mail_delete(imap_conn_struct->imap_stream, ZSTR_VAL(folder)) == T) {
+	long is_deleted;
+	PHP_IMAP_CALL_WITH_DISABLED_AUTHENTICATORS(imap_conn_struct,
+		is_deleted = mail_delete(imap_conn_struct->imap_stream, ZSTR_VAL(folder)));
+	if (is_deleted == T) {
 		RETURN_TRUE;
 	} else {
 		RETURN_FALSE;
@@ -1398,7 +1418,7 @@ PHP_FUNCTION(imap_list)
 	IMAPG(folderlist_style) = FLIST_ARRAY;
 
 	IMAPG(imap_folders) = IMAPG(imap_folders_tail) = NIL;
-	mail_list(imap_conn_struct->imap_stream, ZSTR_VAL(ref), ZSTR_VAL(pat));
+	PHP_IMAP_CALL_WITH_DISABLED_AUTHENTICATORS(imap_conn_struct, mail_list(imap_conn_struct->imap_stream, ZSTR_VAL(ref), ZSTR_VAL(pat)));
 	if (IMAPG(imap_folders) == NIL) {
 		RETURN_FALSE;
 	}
@@ -1461,7 +1481,7 @@ PHP_FUNCTION(imap_getmailboxes)
 	IMAPG(folderlist_style) = FLIST_OBJECT;
 
 	IMAPG(imap_folder_objects) = IMAPG(imap_folder_objects_tail) = NIL;
-	mail_list(imap_conn_struct->imap_stream, ZSTR_VAL(ref), ZSTR_VAL(pat));
+	PHP_IMAP_CALL_WITH_DISABLED_AUTHENTICATORS(imap_conn_struct, mail_list(imap_conn_struct->imap_stream, ZSTR_VAL(ref), ZSTR_VAL(pat)));
 	if (IMAPG(imap_folder_objects) == NIL) {
 		RETURN_FALSE;
 	}
@@ -1495,7 +1515,7 @@ PHP_FUNCTION(imap_listscan)
 	GET_IMAP_STREAM_OR_PROTOTYPE(imap_conn_struct, imap_conn_obj);
 
 	IMAPG(imap_folders) = NIL;
-	mail_scan(imap_conn_struct->imap_stream, ZSTR_VAL(ref), ZSTR_VAL(pat), ZSTR_VAL(content));
+	PHP_IMAP_CALL_WITH_DISABLED_AUTHENTICATORS(imap_conn_struct, mail_scan(imap_conn_struct->imap_stream, ZSTR_VAL(ref), ZSTR_VAL(pat), ZSTR_VAL(content)));
 	if (IMAPG(imap_folders) == NIL) {
 		RETURN_FALSE;
 	}
@@ -1555,7 +1575,9 @@ PHP_FUNCTION(imap_check)
 
 	GET_IMAP_STREAM(imap_conn_struct, imap_conn_obj);
 
-	if (mail_ping (imap_conn_struct->imap_stream) == NIL) {
+	long is_alive;
+	PHP_IMAP_CALL_WITH_DISABLED_AUTHENTICATORS(imap_conn_struct, is_alive = mail_ping(imap_conn_struct->imap_stream));
+	if (is_alive == NIL) {
 		RETURN_FALSE;
 	}
 
@@ -1785,7 +1807,7 @@ PHP_FUNCTION(imap_lsub)
 
 	IMAPG(imap_sfolders) = NIL;
 	ZEND_IGNORE_LEAKS_BEGIN();
-	mail_lsub(imap_conn_struct->imap_stream, ZSTR_VAL(ref), ZSTR_VAL(pat));
+	PHP_IMAP_CALL_WITH_DISABLED_AUTHENTICATORS(imap_conn_struct, mail_lsub(imap_conn_struct->imap_stream, ZSTR_VAL(ref), ZSTR_VAL(pat)));
 	ZEND_IGNORE_LEAKS_END();
 	if (IMAPG(imap_sfolders) == NIL) {
 		RETURN_FALSE;
@@ -1822,7 +1844,7 @@ PHP_FUNCTION(imap_getsubscribed)
 
 	IMAPG(imap_sfolder_objects) = IMAPG(imap_sfolder_objects_tail) = NIL;
 	ZEND_IGNORE_LEAKS_BEGIN();
-	mail_lsub(imap_conn_struct->imap_stream, ZSTR_VAL(ref), ZSTR_VAL(pat));
+	PHP_IMAP_CALL_WITH_DISABLED_AUTHENTICATORS(imap_conn_struct, mail_lsub(imap_conn_struct->imap_stream, ZSTR_VAL(ref), ZSTR_VAL(pat)));
 	ZEND_IGNORE_LEAKS_END();
 	if (IMAPG(imap_sfolder_objects) == NIL) {
 		RETURN_FALSE;
@@ -1856,7 +1878,10 @@ PHP_FUNCTION(imap_subscribe)
 
 	GET_IMAP_STREAM(imap_conn_struct, imap_conn_obj);
 
-	if (mail_subscribe(imap_conn_struct->imap_stream, ZSTR_VAL(folder)) == T) {
+	long is_subscribed;
+	PHP_IMAP_CALL_WITH_DISABLED_AUTHENTICATORS(imap_conn_struct,
+		is_subscribed = mail_subscribe(imap_conn_struct->imap_stream, ZSTR_VAL(folder)));
+	if (is_subscribed == T) {
 		RETURN_TRUE;
 	} else {
 		RETURN_FALSE;
@@ -1877,7 +1902,10 @@ PHP_FUNCTION(imap_unsubscribe)
 
 	GET_IMAP_STREAM(imap_conn_struct, imap_conn_obj);
 
-	if (mail_unsubscribe(imap_conn_struct->imap_stream, ZSTR_VAL(folder)) == T) {
+	long is_unsubscribed;
+	PHP_IMAP_CALL_WITH_DISABLED_AUTHENTICATORS(imap_conn_struct,
+		is_unsubscribed = mail_unsubscribe(imap_conn_struct->imap_stream, ZSTR_VAL(folder)));
+	if (is_unsubscribed == T) {
 		RETURN_TRUE;
 	} else {
 		RETURN_FALSE;
@@ -2853,10 +2881,9 @@ PHP_FUNCTION(imap_status)
 		RETURN_THROWS();
 	}
 
-	php_imap_set_authenticators(&imap_conn_struct->disabled_authenticators, DISABLE_AUTHENTICATOR);
-	long has_status = mail_status(imap_conn_struct->imap_stream, ZSTR_VAL(mbx), flags);
-	php_imap_set_authenticators(&imap_conn_struct->disabled_authenticators, ENABLE_AUTHENTICATOR);
-
+	long has_status;
+	PHP_IMAP_CALL_WITH_DISABLED_AUTHENTICATORS(imap_conn_struct,
+		has_status = mail_status(imap_conn_struct->imap_stream, ZSTR_VAL(mbx), flags));
 	if (has_status) {
 		object_init(return_value);
 
