@@ -160,6 +160,7 @@ ZEND_GET_MODULE(imap)
 /* Imap class entry definition */
 static zend_class_entry *php_imap_ce = NULL;
 static zend_object_handlers imap_object_handlers;
+static zend_long default_timeout;
 
 typedef struct _php_imap_object {
 	MAILSTREAM *imap_stream;
@@ -510,11 +511,7 @@ PHP_MINIT_FUNCTION(imap)
 	/* plug in our gets */
 	mail_parameters(NIL, SET_GETS, (void *) NIL);
 
-	/* set default timeout values */
-	mail_parameters(NIL, SET_OPENTIMEOUT, (void *) FG(default_socket_timeout));
-	mail_parameters(NIL, SET_READTIMEOUT, (void *) FG(default_socket_timeout));
-	mail_parameters(NIL, SET_WRITETIMEOUT, (void *) FG(default_socket_timeout));
-	mail_parameters(NIL, SET_CLOSETIMEOUT, (void *) FG(default_socket_timeout));
+	default_timeout = FG(default_socket_timeout);
 
 	if (!IMAPG(enable_rsh)) {
 		/* disable SSH and RSH, see https://bugs.php.net/bug.php?id=77153 */
@@ -529,6 +526,15 @@ PHP_MINIT_FUNCTION(imap)
 /* {{{ PHP_RINIT_FUNCTION */
 PHP_RINIT_FUNCTION(imap)
 {
+	/* c-client keeps these for the whole process, so the previous request may have changed them */
+	mail_parameters(NIL, SET_OPENTIMEOUT, (void *) default_timeout);
+	mail_parameters(NIL, SET_READTIMEOUT, (void *) default_timeout);
+	mail_parameters(NIL, SET_WRITETIMEOUT, (void *) default_timeout);
+	mail_parameters(NIL, SET_CLOSETIMEOUT, (void *) default_timeout);
+#ifdef SET_MAXLOGINTRIALS
+	mail_parameters(NIL, SET_MAXLOGINTRIALS, (void *) MAXLOGINTRIALS);
+#endif
+
 	IMAPG(imap_errorstack) = NIL;
 	IMAPG(imap_alertstack) = NIL;
 	IMAPG(gets_stream) = NIL;
