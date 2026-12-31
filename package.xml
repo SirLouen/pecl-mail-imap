@@ -152,6 +152,7 @@
      <file role="test" name="imap_savebody_basic.phpt" />
      <file role="test" name="imap_savebody_errors.phpt" />
      <file role="test" name="imap_savebody_uid.phpt" />
+     <file role="test" name="imap_savebody_write_error.phpt" />
      <file role="test" name="imap_search_basic.phpt" />
      <file role="test" name="imap_setflag_full_basic.phpt" />
      <file role="test" name="imap_setflag_full_uid.phpt" />
