@@ -23,6 +23,12 @@ foreach (['PLAIN', ['PLAIN']] as $disabled) {
 var_dump(@imap_open(start_server(), 'user', 'pass', 0, 1));
 echo imap_last_error(), "\n";
 imap_errors();
+
+$owner = new stdClass;
+$owner->connection = imap_open(start_server(), 'user', 'pass', 0, 1, ['DISABLE_AUTHENTICATOR' => ['PLAIN', 'owner' => $owner]]);
+$owner_reference = WeakReference::create($owner);
+unset($owner);
+var_dump($owner_reference->get());
 ?>
 --EXPECT--
 int(3)
@@ -31,3 +37,4 @@ int(3)
 bool(true)
 bool(false)
 Can not authenticate to IMAP server: used PLAIN
+NULL

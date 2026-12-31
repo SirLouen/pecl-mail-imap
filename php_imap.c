@@ -646,6 +646,23 @@ static void php_imap_set_authenticators(zval *names, long function)
 	}
 }
 
+/* Only the names: other keys of the option are not validated and can hold the connection itself */
+static void php_imap_copy_authenticator_names(zval *copy, zval *names)
+{
+	if (Z_TYPE_P(names) == IS_STRING) {
+		ZVAL_COPY(copy, names);
+		return;
+	}
+	array_init(copy);
+	for (uint32_t i = 0; i < zend_hash_num_elements(Z_ARRVAL_P(names)); i++) {
+		zval *name = zend_hash_index_find(Z_ARRVAL_P(names), i);
+
+		if (name) {
+			add_next_index_str(copy, zend_string_copy(Z_STR_P(name)));
+		}
+	}
+}
+
 /* {{{ Open an IMAP stream to a mailbox */
 PHP_FUNCTION(imap_open)
 {
@@ -753,7 +770,7 @@ PHP_FUNCTION(imap_open)
 	imap_object_from_zend_object(Z_OBJ_P(return_value))->user = zend_string_copy(user);
 	imap_object_from_zend_object(Z_OBJ_P(return_value))->password = zend_string_copy(passwd);
 	if (disabled_auth_method) {
-		ZVAL_COPY(&imap_object_from_zend_object(Z_OBJ_P(return_value))->disabled_authenticators, disabled_auth_method);
+		php_imap_copy_authenticator_names(&imap_object_from_zend_object(Z_OBJ_P(return_value))->disabled_authenticators, disabled_auth_method);
 	}
 }
 /* }}} */
