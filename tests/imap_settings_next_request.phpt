@@ -21,7 +21,7 @@ if (PHP_SAPI === 'cli-server') {
     return;
 }
 
-$command = 'exec ' . getenv('TEST_PHP_EXECUTABLE_ESCAPED') . ' ' . getenv('TEST_PHP_EXTRA_ARGS') . ' -d default_socket_timeout=30 -S 127.0.0.1:0 ' . escapeshellarg(__FILE__);
+$command = 'exec ' . (getenv('TEST_PHP_EXECUTABLE_ESCAPED') ?: escapeshellarg(PHP_BINARY)) . ' ' . getenv('TEST_PHP_EXTRA_ARGS') . ' -d default_socket_timeout=30 -S 127.0.0.1:0 ' . escapeshellarg(__FILE__);
 $web_server = proc_open($command, [2 => ['pipe', 'w']], $pipes);
 do {
     $line = fgets($pipes[2]);
