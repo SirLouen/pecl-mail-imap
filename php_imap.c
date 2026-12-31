@@ -1514,6 +1514,7 @@ PHP_FUNCTION(imap_listscan)
 
 	GET_IMAP_STREAM_OR_PROTOTYPE(imap_conn_struct, imap_conn_obj);
 
+	IMAPG(folderlist_style) = FLIST_ARRAY;
 	IMAPG(imap_folders) = NIL;
 	PHP_IMAP_CALL_WITH_DISABLED_AUTHENTICATORS(imap_conn_struct, mail_scan(imap_conn_struct->imap_stream, ZSTR_VAL(ref), ZSTR_VAL(pat), ZSTR_VAL(content)));
 	if (IMAPG(imap_folders) == NIL) {
