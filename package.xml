@@ -108,6 +108,7 @@
      <file role="test" name="imap_fetch_overview_variation6.phpt" />
      <file role="test" name="imap_fetchbody_basic.phpt" />
      <file role="test" name="imap_fetchbody_errors.phpt" />
+     <file role="test" name="imap_fetchbody_long_section.phpt" />
      <file role="test" name="imap_fetchbody_uid.phpt" />
      <file role="test" name="imap_fetchbody_variation6.phpt" />
      <file role="test" name="imap_fetchheader_basic.phpt" />
