@@ -175,7 +175,9 @@ typedef struct _php_imap_object {
 /* The sparep of a connection while imap_savebody() reads from it */
 typedef struct _php_imap_body_writer {
 	php_stream *stream;
-	bool has_failed;
+	bool has_read_error;
+	bool has_write_error;
+	bool has_fatal_error;
 } php_imap_body_writer;
 
 static inline zend_object *imap_object_to_zend_object(php_imap_object *obj) {
@@ -2090,13 +2092,22 @@ PHP_FUNCTION(imap_savebody)
 		RETURN_FALSE;
 	}
 
-	php_imap_body_writer body_writer = {writer, false};
+	php_imap_body_writer body_writer = {.stream = writer};
 	imap_conn_struct->imap_stream->sparep = &body_writer;
 	mail_parameters(NIL, SET_GETS, (void *) php_mail_gets);
 	mail_fetchbody_full(imap_conn_struct->imap_stream, msgno, section?ZSTR_VAL(section):"", NULL, flags);
 	mail_parameters(NIL, SET_GETS, NIL);
 	imap_conn_struct->imap_stream->sparep = NIL;
-	RETVAL_BOOL(!body_writer.has_failed);
+	if (body_writer.has_fatal_error) {
+		zend_bailout();
+	}
+	if (body_writer.has_write_error) {
+		php_error_docref(NULL, E_WARNING, "Failed to write to stream");
+	}
+	if (body_writer.has_read_error) {
+		php_error_docref(NULL, E_WARNING, "Failed to read from socket");
+	}
+	RETVAL_BOOL(!body_writer.has_write_error && !body_writer.has_read_error);
 
 	if (close_stream) {
 		php_stream_close(writer);
@@ -4705,6 +4716,17 @@ PHP_FUNCTION(imap_timeout)
 }
 /* }}} */
 
+static void php_imap_write_body(php_imap_body_writer *body_writer, const char *text, size_t text_size)
+{
+	zend_try {
+		if (text_size != php_stream_write(body_writer->stream, text, text_size)) {
+			body_writer->has_write_error = true;
+		}
+	} zend_catch {
+		body_writer->has_fatal_error = true;
+	} zend_end_try();
+}
+
 #define GETS_FETCH_SIZE 8196LU
 static char *php_mail_gets(readfn_t f, void *stream, unsigned long size, GETS_DATA *md) /* {{{ */
 {
@@ -4721,13 +4743,11 @@ static char *php_mail_gets(readfn_t f, void *stream, unsigned long size, GETS_DA
 			size -= chunk_size;
 
 			if (!f(stream, chunk_size, buf)) {
-				body_writer->has_failed = true;
-				php_error_docref(NULL, E_WARNING, "Failed to read from socket");
+				body_writer->has_read_error = true;
 				break;
 			}
-			if (!body_writer->has_failed && chunk_size != php_stream_write(body_writer->stream, buf, chunk_size)) {
-				body_writer->has_failed = true;
-				php_error_docref(NULL, E_WARNING, "Failed to write to stream");
+			if (!body_writer->has_write_error && !body_writer->has_fatal_error) {
+				php_imap_write_body(body_writer, buf, chunk_size);
 			}
 		}
 		return NULL;
