@@ -1970,7 +1970,7 @@ PHP_FUNCTION(imap_fetchbody)
 	php_imap_object *imap_conn_struct;
 	char *body;
 	zend_string *sec;
-	unsigned long len;
+	unsigned long len = 0;
 
 	if (zend_parse_parameters(ZEND_NUM_ARGS(), "OlS|l", &imap_conn_obj, php_imap_ce, &msgno, &sec, &flags) == FAILURE) {
 		RETURN_THROWS();
