@@ -2082,13 +2082,14 @@ PHP_FUNCTION(imap_savebody)
 		RETURN_FALSE;
 	}
 
+	php_stream *outer_writer = IMAPG(gets_stream);
 	IMAPG(gets_stream) = writer;
 	mail_parameters(NIL, SET_GETS, (void *) php_mail_gets);
 	mail_fetchbody_full(imap_conn_struct->imap_stream, msgno, section?ZSTR_VAL(section):"", NULL, flags);
-	mail_parameters(NIL, SET_GETS, (void *) NULL);
-	/* php_mail_gets() clears it after an error */
+	mail_parameters(NIL, SET_GETS, outer_writer ? (void *) php_mail_gets : NULL);
+	/* NULL after an error in php_mail_gets() */
 	RETVAL_BOOL(IMAPG(gets_stream) != NULL);
-	IMAPG(gets_stream) = NULL;
+	IMAPG(gets_stream) = outer_writer;
 
 	if (close_stream) {
 		php_stream_close(writer);
@@ -4715,7 +4716,6 @@ static char *php_mail_gets(readfn_t f, void *stream, unsigned long size, GETS_DA
 				php_error_docref(NULL, E_WARNING, "Failed to read from socket");
 				break;
 			}
-			/* After a failed write, read the rest anyway, or c-client takes it for server responses */
 			if (IMAPG(gets_stream) && chunk_size != php_stream_write(IMAPG(gets_stream), buf, chunk_size)) {
 				IMAPG(gets_stream) = NULL;
 				php_error_docref(NULL, E_WARNING, "Failed to write to stream");
