@@ -172,6 +172,14 @@ typedef struct _php_imap_object {
 	zend_object std;
 } php_imap_object;
 
+/* The sparep of a connection while imap_savebody() reads from it */
+typedef struct _php_imap_body_writer {
+	php_stream *stream;
+	bool has_read_error;
+	bool has_write_error;
+	bool has_fatal_error;
+} php_imap_body_writer;
+
 static inline zend_object *imap_object_to_zend_object(php_imap_object *obj) {
 	return ((zend_object*)(obj + 1)) - 1;
 }
@@ -227,6 +235,10 @@ static void imap_object_destroy(zend_object *zobj) {
 	imap_conn_struct = imap_object_from_zend_object(Z_OBJ_P(zval_imap_obj)); \
 	if (imap_conn_struct->imap_stream == NULL) { \
 		zend_throw_exception(zend_ce_value_error, "IMAP\\Connection is already closed", 0); \
+		RETURN_THROWS(); \
+	} \
+	if (imap_conn_struct->imap_stream->sparep) { \
+		zend_throw_error(NULL, "IMAP\\Connection is in use by imap_savebody()"); \
 		RETURN_THROWS(); \
 	} \
 	IMAPG(imap_user) = ZSTR_VAL(imap_conn_struct->user); \
@@ -460,7 +472,6 @@ static PHP_GINIT_FUNCTION(imap)
 	ZVAL_UNDEF(&imap_globals->imap_quota_list);
 	ZVAL_UNDEF(&imap_globals->imap_acl_list);
 #endif
-	imap_globals->gets_stream = NIL;
 }
 /* }}} */
 
@@ -541,7 +552,6 @@ PHP_RINIT_FUNCTION(imap)
 
 	IMAPG(imap_errorstack) = NIL;
 	IMAPG(imap_alertstack) = NIL;
-	IMAPG(gets_stream) = NIL;
 	return SUCCESS;
 }
 /* }}} */
@@ -2082,14 +2092,22 @@ PHP_FUNCTION(imap_savebody)
 		RETURN_FALSE;
 	}
 
-	php_stream *outer_writer = IMAPG(gets_stream);
-	IMAPG(gets_stream) = writer;
+	php_imap_body_writer body_writer = {.stream = writer};
+	imap_conn_struct->imap_stream->sparep = &body_writer;
 	mail_parameters(NIL, SET_GETS, (void *) php_mail_gets);
 	mail_fetchbody_full(imap_conn_struct->imap_stream, msgno, section?ZSTR_VAL(section):"", NULL, flags);
-	mail_parameters(NIL, SET_GETS, outer_writer ? (void *) php_mail_gets : NULL);
-	/* NULL after an error in php_mail_gets() */
-	RETVAL_BOOL(IMAPG(gets_stream) != NULL);
-	IMAPG(gets_stream) = outer_writer;
+	mail_parameters(NIL, SET_GETS, NIL);
+	imap_conn_struct->imap_stream->sparep = NIL;
+	if (body_writer.has_fatal_error) {
+		zend_bailout();
+	}
+	if (body_writer.has_write_error) {
+		php_error_docref(NULL, E_WARNING, "Failed to write to stream");
+	}
+	if (body_writer.has_read_error) {
+		php_error_docref(NULL, E_WARNING, "Failed to read from socket");
+	}
+	RETVAL_BOOL(!body_writer.has_write_error && !body_writer.has_read_error);
 
 	if (close_stream) {
 		php_stream_close(writer);
@@ -4698,27 +4716,38 @@ PHP_FUNCTION(imap_timeout)
 }
 /* }}} */
 
+static void php_imap_write_body(php_imap_body_writer *body_writer, const char *text, size_t text_size)
+{
+	zend_try {
+		if (text_size != php_stream_write(body_writer->stream, text, text_size)) {
+			body_writer->has_write_error = true;
+		}
+	} zend_catch {
+		body_writer->has_fatal_error = true;
+	} zend_end_try();
+}
+
 #define GETS_FETCH_SIZE 8196LU
 static char *php_mail_gets(readfn_t f, void *stream, unsigned long size, GETS_DATA *md) /* {{{ */
 {
+	php_imap_body_writer *body_writer = md->stream->sparep;
 
-	/*	write to the gets stream if it is set,
+	/*	write to the stream of imap_savebody() if it is set,
 		otherwise forward to c-clients gets */
-	if (IMAPG(gets_stream)) {
+	if (body_writer) {
 		char buf[GETS_FETCH_SIZE];
 
+		mail_parameters(NIL, SET_GETS, NIL);
 		while (size) {
 			unsigned long chunk_size = MIN(size, GETS_FETCH_SIZE);
 			size -= chunk_size;
 
 			if (!f(stream, chunk_size, buf)) {
-				IMAPG(gets_stream) = NULL;
-				php_error_docref(NULL, E_WARNING, "Failed to read from socket");
+				body_writer->has_read_error = true;
 				break;
 			}
-			if (IMAPG(gets_stream) && chunk_size != php_stream_write(IMAPG(gets_stream), buf, chunk_size)) {
-				IMAPG(gets_stream) = NULL;
-				php_error_docref(NULL, E_WARNING, "Failed to write to stream");
+			if (!body_writer->has_write_error && !body_writer->has_fatal_error) {
+				php_imap_write_body(body_writer, buf, chunk_size);
 			}
 		}
 		return NULL;

@@ -142,8 +142,6 @@ ZEND_BEGIN_MODULE_GLOBALS(imap)
 	zval imap_quota_list;
 	zval imap_acl_list;
 #endif
-	/* php_stream for php_mail_gets() */
-	php_stream *gets_stream;
 	bool enable_rsh;
 ZEND_END_MODULE_GLOBALS(imap)
 

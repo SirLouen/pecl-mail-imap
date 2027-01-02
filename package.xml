@@ -151,8 +151,12 @@
      <file role="test" name="imap_rfc822_parse_headers_basic.phpt" />
      <file role="test" name="imap_rfc822_write_address_basic.phpt" />
      <file role="test" name="imap_savebody_basic.phpt" />
+     <file role="test" name="imap_savebody_calls_during_write.phpt" />
+     <file role="test" name="imap_savebody_error_handler.phpt" />
      <file role="test" name="imap_savebody_errors.phpt" />
+     <file role="test" name="imap_savebody_fatal_error.phpt" />
      <file role="test" name="imap_savebody_nested.phpt" />
+     <file role="test" name="imap_savebody_quoted_text.phpt" />
      <file role="test" name="imap_savebody_uid.phpt" />
      <file role="test" name="imap_savebody_write_error.phpt" />
      <file role="test" name="imap_search_basic.phpt" />
